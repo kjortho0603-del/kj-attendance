@@ -371,26 +371,23 @@ function clearReceipt() {
 async function uploadReceiptToGAS(month) {
   if (!receiptFiles.length) return '';
   document.getElementById('receipt-uploading').style.display = 'block';
-  const urls = [];
-  for (const f of receiptFiles) {
-    try {
+  try {
+    for (const f of receiptFiles) {
+      if (f.url && f.month === month && f.name === MY_NAME) continue;
       const res = await fetch(GAS, {
         method: 'POST',
-        body: JSON.stringify({
-          action: 'uploadReceipt',
-          name: MY_NAME, month,
-          date: new Date().toISOString().slice(0,10),
-          imageData: f.base64,
-          mimeType: f.mime
-        })
+        body: JSON.stringify({ action: 'uploadReceipt', name: MY_NAME, month,
+          date: new Date().toISOString().slice(0,10), imageData: f.base64, mimeType: f.mime })
       });
       const json = await res.json();
-      if (json.success) urls.push(json.url);
-    } catch(e) {}
+      if (!res.ok || !json.success || !json.url) throw Error('領収書の保存を確認できません。出勤申請は送っていません。');
+      Object.assign(f, { url: json.url, month, name: MY_NAME });
+    }
+    document.getElementById('receipt-done').style.display = 'block';
+    return receiptFiles.map(f => f.url).join(', ');
+  } finally {
+    document.getElementById('receipt-uploading').style.display = 'none';
   }
-  document.getElementById('receipt-uploading').style.display = 'none';
-  if (urls.length) document.getElementById('receipt-done').style.display = 'block';
-  return urls.join(', ');
 }
 
 async function doSubmit() {
@@ -418,13 +415,20 @@ async function doSubmit() {
   const btn = document.getElementById('sbtn');
   btn.disabled = true; btn.textContent = '送信中…';
 
-  // 領収書アップロード
-  const receiptUrl = await uploadReceiptToGAS(month);
-
+  const panel = document.getElementById('app-screen');
+  panel.inert = true;
+  let stage = 'receipt';
   try {
+    const combined = !isEditMode && receiptFiles.length === 1;
+    const receiptUrl = combined ? '' : await uploadReceiptToGAS(month);
+    const receipt = combined ? {
+      imageData: receiptFiles[0].base64, mimeType: receiptFiles[0].mime,
+      date: new Date().toISOString().slice(0, 10)
+    } : undefined;
+    stage = 'attendance';
     const res = await fetch(GAS, {
       method: 'POST',
-      body: JSON.stringify({ action: 'submitMulti', name: MY_NAME, month, entries, expense, receiptUrl, isEdit: isEditMode })
+      body: JSON.stringify({ action: combined ? 'submitWithReceipt' : 'submitMulti', name: MY_NAME, month, entries, expense, receipt, receiptUrl, ackOnly: true, isEdit: isEditMode })
     });
     const json = await res.json();
     if (json.success) {
@@ -438,7 +442,9 @@ async function doSubmit() {
       showMsg('エラー: ' + (json.error || '不明'), 'err');
     }
   } catch(err) {
-    showMsg('通信エラーが発生しました', 'err');
+    showMsg(stage === 'receipt' ? '領収書の保存を確認できません。出勤申請は送っていません。' : '保存結果を確認できません。再送する前に送信履歴を確認してください。', 'err');
+  } finally {
+    panel.inert = false;
   }
   btn.disabled = false; btn.textContent = '送信する'; chk();
 }
