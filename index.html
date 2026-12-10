@@ -145,7 +145,7 @@ textarea { resize: vertical; min-height: 70px; font-size: 13px; }
         <option>小山晴香</option><option>疋田耀子</option><option>佐藤理沙</option>
         <option>村井陽乃</option><option>中田凱</option><option>谷口玲華</option>
         <option>武笠脩哉</option><option>野崎敦</option><option>小坂尚子</option>
-        <option>内田雄大</option><option>新里大基</option><option>山田彩加</option>
+        <option>大野悠太</option><option>内田雄大</option><option>新里大基</option><option>山田彩加</option>
         <option>御代田莉沙</option><option>長崎司</option><option>笹原梨羅</option>
         <option>中村沙姫</option>
         <option>丸山美貴</option>
@@ -261,6 +261,7 @@ function initMonths() {
     s.innerHTML = '';
     for (let i = -3; i <= 6; i++) {
       const d = new Date(now.getFullYear(), now.getMonth()+i, 1);
+      if (MY_NAME === "大野悠太" && d < new Date(2026, 10, 1)) continue;
       const v = `${d.getFullYear()}年${d.getMonth()+1}月`;
       const o = document.createElement('option');
       o.value = o.textContent = v;
