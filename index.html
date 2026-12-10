@@ -390,6 +390,17 @@ async function uploadReceiptToGAS(month) {
   }
 }
 
+async function checkAttendanceConnection() {
+  try {
+    const response = await fetch(GAS + '?action=connectionCheck', {cache: 'no-store', signal: AbortSignal.timeout(8000)});
+    if (!response.ok) return false;
+    const result = await response.json();
+    return result.success === false && result.error === 'unknown action';
+  } catch {
+    return false;
+  }
+}
+
 async function doSubmit() {
   const month = document.getElementById('month').value;
   const expense = document.getElementById('expense').value.trim();
@@ -442,7 +453,14 @@ async function doSubmit() {
       showMsg('エラー: ' + (json.error || '不明'), 'err');
     }
   } catch(err) {
-    showMsg(stage === 'receipt' ? '領収書の保存を確認できません。出勤申請は送っていません。' : '保存結果を確認できません。再送する前に送信履歴を確認してください。', 'err');
+    if (stage === 'receipt') {
+      showMsg('領収書の保存を確認できません。出勤申請は送っていません。', 'err');
+    } else {
+      const connected = await checkAttendanceConnection();
+      showMsg(connected
+        ? '受付結果を受け取れませんでした。入力は残っています。再送前に送信履歴を確認してください。'
+        : '現在、申請の受付先に接続できません。保存されたかは未確認です。二重申請を防ぐため再送せず、管理者にご連絡ください。', 'err');
+    }
   } finally {
     panel.inert = false;
   }
